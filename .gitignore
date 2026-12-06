@@ -1,0 +1,14 @@
+*.apk
+*.aab
+*.apks
+*.idsig
+*.jks
+*.keystore
+keystore.properties
+local.properties
+.gradle/
+.gradle-dist/
+.idea/
+build/
+docs/qa_screens/
+release-keystore/
