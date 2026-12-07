@@ -130,6 +130,9 @@ public class MainActivity extends Activity {
         AppLang.init(this);
         historyList = TableHistoryStore.loadAll(this);
         ProEntitlementManager.syncPurchasesSilently(this, this::rebuildUi);
+        if (!ProEntitlementManager.isPro(this)) {
+            AdMobRewardedManager.init(this);
+        }
         initModelsAsync();
         rebuildUi();
         handleIncomingIntent(getIntent());
@@ -644,7 +647,7 @@ public class MainActivity extends Activity {
         // 2. Compact 3-Tab Segmented Bar
         LinearLayout tabBar = new LinearLayout(this);
         tabBar.setOrientation(LinearLayout.HORIZONTAL);
-        tabBar.setBackground(LiquidGlass.solidPill(this, 12, isLightTheme ? 0xFFE2E8F0 : 0xFF161822));
+        tabBar.setBackground(LiquidGlass.segmentedTrack(this, 20, isLightTheme));
         int dp4 = LiquidGlass.dp(this, 4);
         tabBar.setPadding(dp4, dp4, dp4, dp4);
 
@@ -689,7 +692,8 @@ public class MainActivity extends Activity {
         pill.setGravity(Gravity.CENTER);
         pill.setMinimumHeight(LiquidGlass.dp(this, 44));
         if (selected) {
-            pill.setBackground(LiquidGlass.solidPill(this, 9, isLightTheme ? 0xFFFFFFFF : 0xFF262A36));
+            pill.setBackground(LiquidGlass.segmentedThumb(this, 16, isLightTheme));
+            LiquidGlass.elevate(pill, 6, 0xFF059669, isLightTheme);
         }
         pill.setLayoutParams(new LinearLayout.LayoutParams(0, LiquidGlass.dp(this, 44), 1f));
         pill.setOnClickListener(onClick);
@@ -1134,7 +1138,8 @@ public class MainActivity extends Activity {
 
         LinearLayout body = new LinearLayout(this);
         body.setOrientation(LinearLayout.VERTICAL);
-        body.setBackground(LiquidGlass.surface(this, 20, isLightTheme, 0, false));
+        body.setBackground(LiquidGlass.modalSurface(this, 24, isLightTheme));
+        LiquidGlass.elevate(body, 14, 0xFF059669, isLightTheme);
         body.setPadding(dp16, dp16, dp16, dp16);
 
         body.addView(buildCardHeader(R.drawable.ic_menu, AppLang.t("เมนูเพิ่มเติม & ตั้งค่า"), 0xFF059669, textPrimary));
@@ -1171,8 +1176,19 @@ public class MainActivity extends Activity {
         body.addView(langBtn);
         addSpacerTo(body, dp8);
 
-        // 2. Pro Upgrade / Status
+        // 2. Watch Ad + Pro Upgrade / Status
         if (!isPro) {
+            LinearLayout adBtn = LiquidGlass.vectorActionPill(
+                    this, R.drawable.ic_play, AppLang.t("ดูโฆษณาสั้น รับเพิ่ม +2 ครั้งฟรี"),
+                    isLightTheme ? 0xFFE2E8F0 : 0xFF1E293B, textPrimary, v -> {
+                        if (dlgRef[0] != null) dlgRef[0].dismiss();
+                        AdMobRewardedManager.show(this, this::rebuildUi);
+                    });
+            adBtn.setLayoutParams(new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, LiquidGlass.dp(this, 48)));
+            body.addView(adBtn);
+            addSpacerTo(body, dp8);
+
             LinearLayout proBtn = LiquidGlass.vectorActionPill(
                     this, R.drawable.ic_crown, AppLang.t("ปลดล็อก QTable Pro (") + ProEntitlementManager.getDisplayPrice(this) + AppLang.t(" ตลอดชีพ)"),
                     0xFF059669, Color.WHITE, v -> {

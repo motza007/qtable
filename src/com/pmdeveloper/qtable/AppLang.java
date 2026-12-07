@@ -117,6 +117,9 @@ public final class AppLang {
         m.put("สลับมุมมองภาพรวมหรือซูม 100%", "Toggle overview or 100% zoom");
         m.put("สิทธิ์สแกนฟรีวันนี้ครบ ", "Free scan limit reached: ");
         m.put("สิทธิ์สแกนฟรีวันนี้ครบแล้ว อัปเกรดเป็น Pro เพื่อสแกนไม่จำกัด", "Free scan limit reached today. Upgrade to Pro for unlimited scans.");
+        m.put("ดูโฆษณาสั้น รับเพิ่ม +2 ครั้งฟรี", "Watch Ad for +2 Free Credits");
+        m.put("รับสิทธิ์เพิ่มฟรี +2 ครั้งแล้ว!", "Earned +2 free credits!");
+        m.put("กำลังโหลดโฆษณา กรุณาลองอีกครั้งสักครู่", "Ad loading... please try again in a moment");
     }
 
     private AppLang() {}

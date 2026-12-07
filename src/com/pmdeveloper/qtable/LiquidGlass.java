@@ -6,13 +6,14 @@ import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Typeface;
-import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.LayerDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.os.Build;
 import android.util.TypedValue;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
@@ -32,41 +33,43 @@ public final class LiquidGlass {
                 TypedValue.COMPLEX_UNIT_DIP, v, ctx.getResources().getDisplayMetrics()));
     }
 
-    /** Clean architectural backdrop (Ceramic White #F5F5F7 / Carbon Obsidian #09090B). */
+    /** Emerald-Mint-Sky Pastel Aurora backdrop (True 3D Liquid Glass). */
     public static Drawable canvasBackdrop(boolean light) {
-        if (light) {
-            return new ColorDrawable(Color.parseColor("#F5F5F7"));
-        }
         return new GradientDrawable(
-                GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{Color.parseColor("#09090B"), Color.parseColor("#0D0E13")});
+                GradientDrawable.Orientation.TL_BR,
+                light
+                        ? new int[]{Color.parseColor("#DCFCE7"), Color.parseColor("#E0F2FE"), Color.parseColor("#ECFDF5")}
+                        : new int[]{Color.parseColor("#081412"), Color.parseColor("#0C1E26"), Color.parseColor("#0F172A")});
     }
 
-    /** Crisp architectural surface with 1px hairline border and subtle neutral ripple. */
-    public static Drawable surface(Context ctx, int radiusDp, boolean light, int accentTint, boolean interactive) {
-        int rPx = dp(ctx, radiusDp);
-        int fillCol;
-        int strokeCol;
-        int strokeW;
+    private static Drawable smoothLayered(Context ctx, int radiusDp, GradientDrawable.Orientation orient, int[] fills, int sheenCol) {
+        int r = dp(ctx, radiusDp);
+        GradientDrawable body = new GradientDrawable(orient, fills);
+        body.setCornerRadius(r);
+        GradientDrawable sheen = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{sheenCol, Color.TRANSPARENT, Color.TRANSPARENT});
+        sheen.setCornerRadius(r);
+        return new LayerDrawable(new Drawable[]{body, sheen});
+    }
 
+    /** Borderless frosted 3D Liquid Glass surface. */
+    public static Drawable surface(Context ctx, int radiusDp, boolean light, int accentTint, boolean interactive) {
+        int r = Math.max(radiusDp, 16);
+        int rPx = dp(ctx, r);
+        int[] fills;
         if (accentTint != 0) {
             int cr = Color.red(accentTint), cg = Color.green(accentTint), cb = Color.blue(accentTint);
-            int base = light ? Color.WHITE : Color.parseColor("#161822");
-            // Blend a whisper-subtle 6% accent tint over an opaque base so text contrast stays crisp.
-            fillCol = blendOver(base, cr, cg, cb, light ? 0.05f : 0.09f);
-            strokeCol = Color.argb(light ? 190 : 185, cr, cg, cb);
-            strokeW = Math.max(2, Math.round(dp(ctx, 1) * 1.4f));
+            int top = blendOver(light ? Color.WHITE : Color.parseColor("#18202C"), cr, cg, cb, light ? 0.08f : 0.16f);
+            int bot = blendOver(light ? Color.parseColor("#EFFAF6") : Color.parseColor("#121922"), cr, cg, cb, light ? 0.14f : 0.22f);
+            fills = new int[]{Color.argb(light ? 236 : 226, Color.red(top), Color.green(top), Color.blue(top)),
+                    Color.argb(light ? 216 : 212, Color.red(bot), Color.green(bot), Color.blue(bot))};
         } else {
-            fillCol = light ? Color.WHITE : Color.parseColor("#14151C");
-            strokeCol = light ? Color.parseColor("#E4E4E7") : Color.parseColor("#272834");
-            strokeW = Math.max(1, dp(ctx, 1));
+            fills = light
+                    ? new int[]{Color.parseColor("#EEFFFFFF"), Color.parseColor("#D4F2FBF7"), Color.parseColor("#C2E6F7F2")}
+                    : new int[]{Color.parseColor("#E21B2834"), Color.parseColor("#DA141F29"), Color.parseColor("#D60F171F")};
         }
-
-        GradientDrawable body = new GradientDrawable();
-        body.setColor(fillCol);
-        body.setCornerRadius(rPx);
-        body.setStroke(strokeW, strokeCol);
-
+        Drawable body = smoothLayered(ctx, r, GradientDrawable.Orientation.TOP_BOTTOM,
+                fills, light ? Color.parseColor("#6EFFFFFF") : Color.parseColor("#26FFFFFF"));
         if (!interactive) return body;
         int rippleColor = light ? Color.argb(20, 9, 9, 11) : Color.argb(28, 255, 255, 255);
         GradientDrawable mask = new GradientDrawable();
@@ -75,13 +78,25 @@ public final class LiquidGlass {
         return new RippleDrawable(ColorStateList.valueOf(rippleColor), body, mask);
     }
 
-    /** 100% opaque high-contrast solid pill for active states & primary buttons. */
-    public static Drawable solidPill(Context ctx, int radiusDp, int fillColor) {
-        int rPx = dp(ctx, radiusDp);
-        GradientDrawable body = new GradientDrawable();
-        body.setColor(fillColor);
-        body.setCornerRadius(rPx);
+    /** High-opacity modal surface so screen content underneath never bleeds through dialogs. */
+    public static Drawable modalSurface(Context ctx, int radiusDp, boolean light) {
+        return smoothLayered(ctx, Math.max(radiusDp, 24), GradientDrawable.Orientation.TOP_BOTTOM,
+                light
+                        ? new int[]{Color.parseColor("#FAFFFFFF"), Color.parseColor("#F5F4FCF9"), Color.parseColor("#F2ECF8F4")}
+                        : new int[]{Color.parseColor("#FA121D26"), Color.parseColor("#F80E171F"), Color.parseColor("#F60A1219")},
+                light ? Color.parseColor("#58FFFFFF") : Color.parseColor("#22FFFFFF"));
+    }
 
+    /** Smooth 3D floating popup pill for active states & primary buttons. */
+    public static Drawable solidPill(Context ctx, int radiusDp, int fillColor) {
+        int r = Math.max(radiusDp, 18);
+        int rPx = dp(ctx, r);
+        Drawable body = smoothLayered(ctx, r, GradientDrawable.Orientation.TL_BR,
+                new int[]{fillColor, fillColor, Color.argb(248,
+                        Math.max(0, Color.red(fillColor) - 22),
+                        Math.max(0, Color.green(fillColor) - 22),
+                        Math.max(0, Color.blue(fillColor) - 16))},
+                Color.parseColor("#40FFFFFF"));
         double lum = luminance(fillColor);
         int rippleColor = (lum > 165.0) ? Color.argb(24, 9, 9, 11) : Color.argb(40, 255, 255, 255);
         GradientDrawable mask = new GradientDrawable();
@@ -95,44 +110,34 @@ public final class LiquidGlass {
         return luminance(bgColor) > 158.0 ? Color.parseColor("#09090B") : Color.WHITE;
     }
 
-    /** Flat recessed track for segmented controls. */
+    /** Borderless recessed track for segmented controls. */
     public static Drawable segmentedTrack(Context ctx, int radiusDp, boolean light) {
-        GradientDrawable gd = new GradientDrawable();
-        gd.setCornerRadius(dp(ctx, radiusDp));
-        if (light) {
-            gd.setColor(Color.parseColor("#EAEAEF"));
-        } else {
-            gd.setColor(Color.parseColor("#0E0F15"));
-            gd.setStroke(Math.max(1, dp(ctx, 1)), Color.parseColor("#22232D"));
-        }
-        return gd;
+        return smoothLayered(ctx, Math.max(radiusDp, 16), GradientDrawable.Orientation.TOP_BOTTOM,
+                light
+                        ? new int[]{Color.parseColor("#C8FFFFFF"), Color.parseColor("#AEE2F4EE")}
+                        : new int[]{Color.parseColor("#CC111922"), Color.parseColor("#B80C1219")},
+                light ? Color.parseColor("#44FFFFFF") : Color.parseColor("#18FFFFFF"));
     }
 
-    /** Crisp floating active thumb for segmented controls. */
+    /** Crisp floating active thumb for segmented controls (borderless). */
     public static Drawable segmentedThumb(Context ctx, int radiusDp, boolean light) {
-        GradientDrawable gd = new GradientDrawable();
-        gd.setCornerRadius(dp(ctx, radiusDp));
-        if (light) {
-            gd.setColor(Color.WHITE);
-            gd.setStroke(Math.max(1, dp(ctx, 1)), Color.parseColor("#E2E2E8"));
-        } else {
-            gd.setColor(Color.parseColor("#262733"));
-            gd.setStroke(Math.max(1, dp(ctx, 1)), Color.parseColor("#383A4A"));
-        }
-        return gd;
+        return smoothLayered(ctx, Math.max(radiusDp, 14), GradientDrawable.Orientation.TOP_BOTTOM,
+                light
+                        ? new int[]{Color.parseColor("#FAFFFFFF"), Color.parseColor("#EAF4FDF9")}
+                        : new int[]{Color.parseColor("#EE253442"), Color.parseColor("#E81B2734")},
+                light ? Color.parseColor("#66FFFFFF") : Color.parseColor("#24FFFFFF"));
     }
 
-    /** Clean architectural squircle tile for Home grid apps (zero glossy highlights). */
+    /** Borderless 3D Liquid Glass squircle tile for Home grid apps. */
     public static Drawable gemTile(Context ctx, int radiusDp, boolean light, int accentColor) {
-        int rPx = dp(ctx, radiusDp);
+        int r = Math.max(radiusDp, 18);
+        int rPx = dp(ctx, r);
         int cr = Color.red(accentColor), cg = Color.green(accentColor), cb = Color.blue(accentColor);
-
-        GradientDrawable body = new GradientDrawable();
-        body.setColor(light ? Color.WHITE : Color.parseColor("#15161F"));
-        body.setCornerRadius(rPx);
-        body.setStroke(Math.max(1, dp(ctx, 1)),
-                light ? Color.parseColor("#E4E4E7") : Color.parseColor("#272834"));
-
+        Drawable body = smoothLayered(ctx, r, GradientDrawable.Orientation.TOP_BOTTOM,
+                light
+                        ? new int[]{Color.parseColor("#EEFFFFFF"), Color.parseColor("#D8F1FBF7")}
+                        : new int[]{Color.parseColor("#E41D2834"), Color.parseColor("#DC141C26")},
+                light ? Color.parseColor("#68FFFFFF") : Color.parseColor("#24FFFFFF"));
         int rippleColor = Color.argb(light ? 26 : 42, cr, cg, cb);
         GradientDrawable mask = new GradientDrawable();
         mask.setColor(Color.WHITE);
@@ -140,27 +145,21 @@ public final class LiquidGlass {
         return new RippleDrawable(ColorStateList.valueOf(rippleColor), body, mask);
     }
 
-    /** Crisp frosted dock / navigation pill / bar with subtle 1px hairline border. */
+    /** Borderless frosted dock / navigation pill. */
     public static Drawable dockSurface(Context ctx, int radiusDp, boolean light) {
-        GradientDrawable gd = new GradientDrawable();
-        gd.setCornerRadius(dp(ctx, radiusDp));
-        if (light) {
-            gd.setColor(Color.parseColor("#F7FFFFFF"));
-            gd.setStroke(Math.max(1, dp(ctx, 1)), Color.parseColor("#E4E4E7"));
-        } else {
-            gd.setColor(Color.parseColor("#F012131B"));
-            gd.setStroke(Math.max(1, dp(ctx, 1)), Color.parseColor("#272834"));
-        }
-        return gd;
+        return smoothLayered(ctx, Math.max(radiusDp, 24), GradientDrawable.Orientation.TOP_BOTTOM,
+                light
+                        ? new int[]{Color.parseColor("#EEFFFFFF"), Color.parseColor("#DCEBF9F4")}
+                        : new int[]{Color.parseColor("#EE16212B"), Color.parseColor("#E6101820")},
+                light ? Color.parseColor("#60FFFFFF") : Color.parseColor("#22FFFFFF"));
     }
 
-    /** Sleek solid CTA pill with subtle modern gradient and zero glossy highlight. */
+    /** Sleek 3D CTA pill with multi-stop gradient & top sheen. */
     public static Drawable ctaPill(Context ctx, int radiusDp, int startColor, int endColor) {
-        int rPx = dp(ctx, radiusDp);
-        GradientDrawable bg = new GradientDrawable(
-                GradientDrawable.Orientation.LEFT_RIGHT, new int[]{startColor, endColor});
-        bg.setCornerRadius(rPx);
-
+        int r = Math.max(radiusDp, 20);
+        int rPx = dp(ctx, r);
+        Drawable bg = smoothLayered(ctx, r, GradientDrawable.Orientation.LEFT_RIGHT,
+                new int[]{startColor, endColor}, Color.parseColor("#44FFFFFF"));
         double avgLum = (luminance(startColor) + luminance(endColor)) * 0.5;
         int rippleColor = (avgLum > 165.0) ? Color.argb(24, 9, 9, 11) : Color.argb(44, 255, 255, 255);
         GradientDrawable mask = new GradientDrawable();
@@ -169,19 +168,32 @@ public final class LiquidGlass {
         return new RippleDrawable(ColorStateList.valueOf(rippleColor), bg, mask);
     }
 
-    /** Whisper-soft neutral elevation shadows (eliminates glowing blue halos). */
+    /** Wide diffused Liquid Glass elevation shadows. */
     public static void elevate(View view, int elevationDp, int tintColor, boolean light) {
         if (view == null) return;
-        int clampedDp = Math.max(0, Math.min(elevationDp, 8));
+        int clampedDp = Math.max(4, Math.min(elevationDp, 14));
         if (Build.VERSION.SDK_INT >= 21) {
             view.setElevation(dp(view.getContext(), clampedDp));
         }
         if (Build.VERSION.SDK_INT >= 28) {
-            int ambAlpha = light ? 18 : 95;
-            int spotAlpha = light ? 28 : 135;
-            view.setOutlineAmbientShadowColor(Color.argb(ambAlpha, 0, 0, 0));
-            view.setOutlineSpotShadowColor(Color.argb(spotAlpha, 0, 0, 0));
+            int ambAlpha = light ? 44 : 115;
+            int spotAlpha = light ? 64 : 155;
+            view.setOutlineAmbientShadowColor(Color.argb(ambAlpha, Color.red(tintColor), Color.green(tintColor), Color.blue(tintColor)));
+            view.setOutlineSpotShadowColor(Color.argb(spotAlpha, Color.red(tintColor), Color.green(tintColor), Color.blue(tintColor)));
         }
+    }
+
+    public static void attachPressScale(View v) {
+        if (v == null) return;
+        v.setOnTouchListener((view, ev) -> {
+            int act = ev.getActionMasked();
+            if (act == MotionEvent.ACTION_DOWN) {
+                view.animate().scaleX(0.975f).scaleY(0.975f).setDuration(100).start();
+            } else if (act == MotionEvent.ACTION_UP || act == MotionEvent.ACTION_CANCEL) {
+                view.animate().scaleX(1f).scaleY(1f).setDuration(160).start();
+            }
+            return false;
+        });
     }
 
     /** Flat soft-tinted squircle icon well with crisp vector icon (no gloss or drop halo). */
@@ -222,8 +234,10 @@ public final class LiquidGlass {
         LinearLayout pill = new LinearLayout(ctx);
         pill.setOrientation(LinearLayout.HORIZONTAL);
         pill.setGravity(Gravity.CENTER);
-        pill.setBackground(solidPill(ctx, 13, bgColor));
-        pill.setPadding(dp(ctx, 10), dp(ctx, 9), dp(ctx, 10), dp(ctx, 9));
+        pill.setBackground(solidPill(ctx, 20, bgColor));
+        pill.setPadding(dp(ctx, 12), dp(ctx, 10), dp(ctx, 12), dp(ctx, 10));
+        elevate(pill, 9, bgColor, luminance(bgColor) > 158.0);
+        attachPressScale(pill);
         pill.setClickable(true);
         pill.setFocusable(true);
         if (onClick != null) pill.setOnClickListener(onClick);

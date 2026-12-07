@@ -43,8 +43,9 @@ public final class ProEntitlementManager {
 
     private static final String TAG = "QTableBilling";
     public static final String SKU_PRO_UNLOCK = "qtable_pro_lifetime";
-    public static final String PRICE_DISPLAY = "฿149";
-    public static final String REGULAR_PRICE_DISPLAY = "฿299";
+    public static final String PRICE_DISPLAY = "฿79";
+    public static final String REGULAR_PRICE_DISPLAY = "฿199";
+    public static final String PRICE_DISPLAY_EN = "$2.49";
 
     private static final String PREFS = "qtable_pro_prefs";
     private static final String KEY_IS_PRO = "is_pro_lifetime";
@@ -75,7 +76,7 @@ public final class ProEntitlementManager {
                 return cached.trim();
             }
         }
-        return PRICE_DISPLAY;
+        return AppLang.isThai(ctx) ? PRICE_DISPLAY : PRICE_DISPLAY_EN;
     }
 
     private static void cacheLocalizedPrice(Context ctx, ProductDetails pd) {
@@ -357,7 +358,8 @@ public final class ProEntitlementManager {
 
         LinearLayout body = new LinearLayout(act);
         body.setOrientation(LinearLayout.VERTICAL);
-        body.setBackground(LiquidGlass.surface(act, 20, true, 0xFFD97706, false));
+        body.setBackground(LiquidGlass.modalSurface(act, 24, true));
+        LiquidGlass.elevate(body, 14, 0xFF059669, true);
         body.setPadding(dp16, dp16, dp16, dp16);
 
         LinearLayout topRow = new LinearLayout(act);
@@ -432,6 +434,18 @@ public final class ProEntitlementManager {
         body.addView(perkTv);
 
         final AlertDialog[] dlgRef = new AlertDialog[1];
+        LinearLayout adBtn = LiquidGlass.vectorActionPill(
+                act, R.drawable.ic_play, AppLang.t("ดูโฆษณาสั้น รับเพิ่ม +2 ครั้งฟรี"),
+                0xFFE2E8F0, 0xFF0F172A, v -> AdMobRewardedManager.show(act, () -> {
+                    if (dlgRef[0] != null) dlgRef[0].dismiss();
+                    if (onUnlocked != null) onUnlocked.run();
+                }));
+        LinearLayout.LayoutParams adLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LiquidGlass.dp(act, 48));
+        adLp.bottomMargin = dp8;
+        adBtn.setLayoutParams(adLp);
+        body.addView(adBtn);
+
         String unlockLabel = showThaiPromo
                 ? AppLang.t("ปลดล็อก Pro ถาวร ") + displayPrice + AppLang.t(" (ปกติ ") + REGULAR_PRICE_DISPLAY + ")"
                 : AppLang.t("ปลดล็อก Pro ถาวร ") + displayPrice;
@@ -442,7 +456,7 @@ public final class ProEntitlementManager {
                     if (onUnlocked != null) onUnlocked.run();
                 }));
         unlockBtn.setLayoutParams(new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LiquidGlass.dp(act, 44)));
+                LinearLayout.LayoutParams.MATCH_PARENT, LiquidGlass.dp(act, 48)));
         body.addView(unlockBtn);
 
         TextView laterTv = new TextView(act);
